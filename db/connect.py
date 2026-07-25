@@ -1,6 +1,11 @@
 """Postgres connection helper. Reads DATABASE_URL from env / Streamlit secrets."""
 import os
+from pathlib import Path
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
+
+# Load .env from the project root regardless of where this script is invoked from
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 def get_engine():
     url = os.environ.get("DATABASE_URL")

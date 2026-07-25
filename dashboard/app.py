@@ -1,3 +1,11 @@
+import os
+import sys
+
+# Streamlit only puts this file's own directory (dashboard/) on sys.path, not the repo
+# root, so the top-level `db` package can't be found without this. Same fix applied in
+# data_gen/generator.py.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 import streamlit as st
 
 st.set_page_config(page_title="Driftwatch", page_icon=":shield:", layout="wide")
@@ -11,7 +19,6 @@ st.info(
     "Dashboard, Alerts, Investigation, Analytics, Generator."
 )
 
-import os
 db_status = "not configured"
 try:
     from db.connect import get_engine
