@@ -1,0 +1,12 @@
+pandas
+numpy
+Faker
+scikit-learn
+xgboost
+torch --index-url https://download.pytorch.org/whl/cpu
+shap
+streamlit
+plotly
+sqlalchemy
+psycopg2-binary
+python-dotenv

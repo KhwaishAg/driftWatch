@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+venv/
+*.pt
+*.pkl
+.streamlit/secrets.toml
+.DS_Store
+data/*.csv
