@@ -1,0 +1,39 @@
+{
+  "pr_auc_hard_anomalies": 0.4375023547125208,
+  "alert_budget_pct": 0.01,
+  "n_alerts": 363,
+  "n_cold_start_scored": 168,
+  "stratified": {
+    "false_positive_rate_at_budget": 0.48760330578512395,
+    "recall_at_budget": 0.12961672473867597,
+    "macro_recall_at_budget": 0.17225345838933906,
+    "attack_types_surfaced": 6,
+    "per_type_recall": {
+      "brute_force": 0.2979,
+      "credential_stuffing": 0.2615,
+      "device_spoofing": 0.0995,
+      "exfiltration": 0.0349,
+      "impossible_travel": 0.0898,
+      "lateral_movement": 0.25
+    }
+  },
+  "global_ranking_baseline": {
+    "false_positive_rate_at_budget": 0.3168044077134986,
+    "recall_at_budget": 0.17282229965156795,
+    "macro_recall_at_budget": 0.22317145423670062,
+    "attack_types_surfaced": 5,
+    "per_type_recall": {
+      "brute_force": 0.4397,
+      "credential_stuffing": 0.6422,
+      "device_spoofing": 0.0105,
+      "exfiltration": 0.0,
+      "impossible_travel": 0.1497,
+      "lateral_movement": 0.0969
+    }
+  },
+  "false_positive_rate_at_budget": 0.3168044077134986,
+  "recall_at_budget": 0.17282229965156795,
+  "macro_recall_at_budget": 0.22317145423670062,
+  "attack_types_surfaced": 5,
+  "alert_selection": "global"
+}

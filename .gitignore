@@ -8,3 +8,20 @@ venv/
 .streamlit/secrets.toml
 .DS_Store
 data/*.csv
+data/*.tmp
+data/*.npy
+
+# AI coding assistant config — not part of the submission.
+.agents/
+.claude/
+
+# The trained artefacts MUST ship with the repo: Streamlit Cloud has no way to run the
+# training scripts, so without these the deployed app cannot score anything and the Live
+# Demo page fails. ~7 MB total, which is fine for git.
+!models/saved/
+!models/saved/*.pkl
+!models/saved/*.pt
+
+# Small enough to commit, and the dashboard's Analytics page reads them directly.
+!eval/*.json
+!eval/*.csv

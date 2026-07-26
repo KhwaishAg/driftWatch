@@ -1,0 +1,8 @@
+,pred_brute_force,pred_credential_stuffing,pred_device_spoofing,pred_exfiltration,pred_impossible_travel,pred_insider_drift,pred_lateral_movement
+true_brute_force,47,1,0,0,0,0,0
+true_credential_stuffing,4,152,0,0,0,0,0
+true_device_spoofing,0,0,99,0,0,0,0
+true_exfiltration,0,0,0,27,0,0,0
+true_impossible_travel,0,0,0,0,78,4,0
+true_insider_drift,0,1,0,12,3,200,22
+true_lateral_movement,0,0,0,7,0,1,96

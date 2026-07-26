@@ -1,0 +1,32 @@
+{
+  "best_weights": {
+    "seq_mean": 0.2,
+    "seq_peak": 0.1,
+    "channel": 0.5,
+    "baseline": 0.0,
+    "iso": 0.2
+  },
+  "test_metrics": {
+    "pr_auc": 0.4846435027030774,
+    "recall_at_budget": 0.16710875331564987,
+    "macro_recall": 0.17647097144048363,
+    "types_covered": 4,
+    "fp_rate_at_budget": 0.30386740331491713,
+    "n_alerts": 181
+  },
+  "previous_weights": {
+    "seq_mean": 0.65,
+    "seq_peak": 0.0,
+    "channel": 0.0,
+    "baseline": 0.2,
+    "iso": 0.15
+  },
+  "previous_test_metrics": {
+    "pr_auc": 0.36594018680235285,
+    "recall_at_budget": 0.11936339522546419,
+    "macro_recall": 0.17626250781738587,
+    "types_covered": 4,
+    "fp_rate_at_budget": 0.5027624309392265,
+    "n_alerts": 181
+  }
+}

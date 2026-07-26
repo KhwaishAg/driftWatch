@@ -50,6 +50,63 @@ split roughly evenly across the 6 hard attack types plus a separate insider_drif
     login hours / resource sets on purpose, to test that the model doesn't permanently flag
     legitimate evolution.
 
+## Realism hardening (added after first-pass validation)
+
+A first version of this generator gave each attack one dominant signature that normal
+traffic never produced. Measured single-rule performance on that data: `auth_failed == 1`
+caught 100% of brute force at 0.00% false positives; `fingerprint_mismatch` caught 98.7% of
+device spoofing at 0.01%. In other words the dataset was solvable by a handful of
+if-statements, which would make any ML result meaningless. Three mechanisms were added:
+
+**1. Noisy normals** — legitimate sessions now sometimes carry a "suspicious" attribute:
+
+| Benign behavior | Rate in normal sessions |
+|---|---|
+| Auth failure (typo / expired token) | 1.9% |
+| Off-hours access (on-call, late work) | 21.7% |
+| First access from a new geo | 4.8% |
+| Device fingerprint change (OS upgrade) | 0.4% |
+| First-time access to a new resource | 6.3% |
+| Privileged session with command sequence | 4.7% |
+
+**2. Partial attacks** — 20% of each attack type is generated in a deliberately weakened,
+ambiguous form:
+
+| Attack | Weakened variant |
+|---|---|
+| brute_force | only 2-4 attempts, final one succeeds (looks like mistyping) |
+| impossible_travel | 6-14h gap — fast, but reachable by long-haul flight |
+| credential_stuffing | 3-6 accounts spread over hours (low IP fanout) |
+| lateral_movement | 2-3 resources across separate sessions (resembles insider_drift) |
+| device_spoofing | OS changes but MAC preserved (resembles an OS upgrade) |
+| exfiltration | mixes business-hours accesses in with off-hours ones |
+
+**3. Attacker dwell** — lateral movement and exfiltration are preceded by 2-6 normal-looking
+events from the compromised account (labeled `normal`, because in isolation that is what
+they are). The detector must identify a *transition* in an entity's sequence rather than a
+single conspicuous row.
+
+### Effect: rule-engine precision at the realistic base rate
+
+| Attack | True positives | False positives | Precision |
+|---|---|---|---|
+| credential_stuffing | 683 | 0 | 100.0% |
+| device_spoofing | 586 | 447 | 56.7% |
+| brute_force | 581 | 2,244 | 20.6% |
+| impossible_travel | 470 | 2,556 | 15.5% |
+| lateral_movement | 586 | 7,326 | 7.4% |
+| exfiltration | 521 | 25,332 | 2.0% |
+
+A single-feature rule engine now fires on overwhelmingly benign traffic for most attack
+types — which is the honest justification for a learned, sequence-aware detector operating
+under a top-1% analyst alert budget.
+
+### Remaining limitations (state these in the report)
+
+- Attacks are still non-adaptive: a real adversary reacts to defenses, this generator does not.
+- Noise distributions are Gaussian, a simplification of real human/device variance.
+- Injection rates are chosen from the brief's guidance, not learned from real incident data.
+
 ## Known assumptions / limitations (goes into final report verbatim)
 
 - Attack behavior is simulated, not adversarially adaptive — real attackers respond to defenses,

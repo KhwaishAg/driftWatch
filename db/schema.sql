@@ -1,4 +1,4 @@
--- Core tables for SentinelAI
+-- Core tables for Driftwatch
 
 CREATE TABLE IF NOT EXISTS raw_events (
     event_id        BIGSERIAL PRIMARY KEY,
@@ -13,7 +13,9 @@ CREATE TABLE IF NOT EXISTS raw_events (
     session_duration_sec INTEGER,
     command_sequence TEXT,      -- JSON-encoded ordered list of actions
     device_fingerprint TEXT,    -- JSON-encoded {os, mac, protocol}
-    split           TEXT CHECK (split IN ('train', 'val', 'test')),
+    -- 'live' covers events created by the dashboard's live demo (Generator page), which are
+    -- appended after training and must never be treated as a train/val/test split member.
+    split           TEXT CHECK (split IN ('train', 'val', 'test', 'live')),
     created_at      TIMESTAMPTZ DEFAULT now()
 );
 
@@ -52,3 +54,27 @@ CREATE TABLE IF NOT EXISTS alerts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_alerts_risk ON alerts (risk_score DESC);
+
+-- ---------------------------------------------------------------------------
+-- Migrations (idempotent — safe to re-run against an existing database)
+-- ---------------------------------------------------------------------------
+
+-- CREATE TABLE IF NOT EXISTS above does nothing when raw_events already exists, so a
+-- database created before 'live' was added still carries the old 3-value CHECK constraint
+-- and rejects live-demo inserts. Drop and re-add it explicitly.
+ALTER TABLE raw_events DROP CONSTRAINT IF EXISTS raw_events_split_check;
+ALTER TABLE raw_events ADD CONSTRAINT raw_events_split_check
+    CHECK (split IN ('train', 'val', 'test', 'live'));
+
+-- Risk-score components, persisted so the Explainability page can show WHY an alert
+-- scored what it did rather than only the final number. Each is the 0-100 percentile of
+-- that signal against the entity type's normal training distribution.
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS seq_percentile      FLOAT;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS peak_percentile     FLOAT;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS channel_percentile  FLOAT;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS iso_score           FLOAT;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS baseline_score      FLOAT;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS channel_top_feature TEXT;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS channel_z           FLOAT;
+-- JSON: [{feature, shap, value}, ...] ranked contribution to the attack-type decision.
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS shap_top            TEXT;

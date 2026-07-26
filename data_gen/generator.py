@@ -53,6 +53,35 @@ ANOMALY_RATES = {
     "insider_drift": 0.010,
 }
 
+# ---------------------------------------------------------------------------
+# Realism hardening
+#
+# Without these, every attack carries one dominant, never-seen-in-normal signature and the
+# dataset becomes solvable by a handful of if-statements (measured: a single rule caught
+# 100% of brute force and 98.7% of device spoofing at ~0% false positives). That would make
+# any ML result meaningless. Three mechanisms fix it:
+#
+#   1. NOISY NORMALS      - legitimate entities sometimes fail auth, travel for real, work
+#                           off-hours, or touch a new resource. Attack signals stop being
+#                           perfect tells.
+#   2. PARTIAL ATTACKS    - a fraction of each attack type is deliberately weak/ambiguous
+#                           (short brute-force bursts, sub-threshold travel speeds, spoofing
+#                           that only changes OS). These sit in the overlap region.
+#   3. ATTACKER DWELL     - lateral movement and exfiltration begin from a compromised
+#                           session that behaves normally for several events first, so the
+#                           sequence model must detect a transition, not a single odd row.
+# ---------------------------------------------------------------------------
+
+PARTIAL_ATTACK_FRAC = 0.20      # share of each attack type generated in weakened form
+
+# Noisy-normal rates (per normal session unless stated otherwise)
+NORMAL_AUTH_FAIL_RATE = 0.02        # legitimate typos / expired tokens
+NORMAL_REAL_TRAVEL_RATE = 0.010     # genuine business travel (plausible speed)
+NORMAL_OFF_HOURS_RATE = 0.06        # legitimate late-night / on-call work
+NORMAL_NEW_RESOURCE_RATE = 0.04     # legitimate first-time resource access
+NORMAL_DEVICE_CHANGE_RATE = 0.004   # legitimate OS upgrade / hardware replacement
+NORMAL_CMD_SEQUENCE_RATE = 0.05     # legitimate privileged sessions with command sequences
+
 RESOURCE_POOL = [
     "hr_portal", "finance_db", "customer_crm", "code_repo", "cloud_console",
     "vpn_gateway", "email_server", "file_share", "admin_panel", "billing_system",
@@ -164,6 +193,48 @@ def random_timestamp(entity, day_offset_range, drift_shift=False):
     return ts_date.replace(hour=0, minute=0, second=0) + timedelta(hours=hour)
 
 
+def make_noisy_normal_row(e, ts, geo=None):
+    """A legitimate session that may carry one 'suspicious-looking' attribute.
+
+    This is what stops each attack signature from being a perfect tell. Roughly 1 in 8
+    normal sessions has something mildly odd about it — exactly the population an analyst
+    has to triage past in a real SOC.
+    """
+    kwargs = {"geo": geo}
+
+    # legitimate auth failure (typo, expired token)
+    if np.random.rand() < NORMAL_AUTH_FAIL_RATE:
+        kwargs["auth_success"] = False
+
+    # genuine travel: a different geo, but reached at a plausible speed (handled by giving
+    # it its own timestamp far enough from the entity's other events)
+    if geo is None and np.random.rand() < NORMAL_REAL_TRAVEL_RATE:
+        kwargs["geo"] = random_geo()
+
+    # legitimate off-hours work
+    if np.random.rand() < NORMAL_OFF_HOURS_RATE:
+        ts = ts.replace(hour=int(np.random.choice([0, 1, 2, 3, 4, 23])))
+
+    # legitimate first-time access to a resource outside the habitual set
+    if np.random.rand() < NORMAL_NEW_RESOURCE_RATE:
+        kwargs["resource"] = np.random.choice(
+            [r for r in RESOURCE_POOL if r not in e.typical_resources]
+        )
+
+    # legitimate device change (OS upgrade / replaced hardware)
+    if np.random.rand() < NORMAL_DEVICE_CHANGE_RATE:
+        kwargs["fingerprint"] = e.fingerprint(spoofed=True)
+
+    # legitimate privileged session with a command sequence
+    if np.random.rand() < NORMAL_CMD_SEQUENCE_RATE:
+        n_cmds = np.random.randint(2, 6)
+        kwargs["command_sequence"] = [
+            f"access:{r}" for r in np.random.choice(e.typical_resources, n_cmds)
+        ]
+
+    return make_row(e, ts, **kwargs)
+
+
 def gen_normal_sessions(entities, n_target):
     rows, labels = [], []
     active_entities = [e for e in entities if not e.cold_start]
@@ -175,7 +246,7 @@ def gen_normal_sessions(entities, n_target):
             day_range = (63, 90) if in_drift_window else (0, 90)
             ts = random_timestamp(e, day_range, drift_shift=in_drift_window)
             geo = random_geo() if np.random.rand() < 0.03 else None  # small legit travel noise
-            row = make_row(e, ts, geo=geo)
+            row = make_noisy_normal_row(e, ts, geo=geo)
             rows.append(row)
             labels.append("normal")
     # cold-start entities: sessions only in the final test window (last 15% of days), sparse history
@@ -189,7 +260,26 @@ def gen_normal_sessions(entities, n_target):
     return rows, labels
 
 
+def gen_dwell_prefix(e, start_ts, n_events=None):
+    """Events from a compromised account that still look completely normal.
+
+    Prepended to lateral movement / exfiltration so the detector has to notice a
+    *transition* in an entity's sequence rather than one obviously-weird row. These rows
+    are labeled normal because, in isolation, that is genuinely what they are.
+    """
+    rows, labels = [], []
+    n_events = n_events or np.random.randint(3, 7)
+    for i in range(n_events):
+        ts = start_ts - timedelta(hours=float(np.random.uniform(2, 24) * (n_events - i)))
+        rows.append(make_row(e, ts))
+        labels.append("normal")
+    return rows, labels
+
+
 def gen_brute_force(entities, n_target):
+    """Full variant: 5-20 rapid failures from one IP.
+    Partial variant: only 2-4 attempts, ending in a SUCCESS — looks like someone
+    mistyping their password before getting it right. Genuinely ambiguous."""
     rows, labels = [], []
     n_incidents = max(1, n_target // 10)
     candidates = [e for e in entities if not e.cold_start]
@@ -197,10 +287,13 @@ def gen_brute_force(entities, n_target):
         e = np.random.choice(candidates)
         attacker_ip = fake.ipv4_public()
         start = random_timestamp(e, (0, 90))
-        burst = np.random.randint(5, 20)
+        partial = np.random.rand() < PARTIAL_ATTACK_FRAC
+        burst = np.random.randint(2, 5) if partial else np.random.randint(5, 20)
         for i in range(burst):
             ts = start + timedelta(seconds=int(np.random.uniform(1, 90) * i))
-            row = make_row(e, ts, source_ip=attacker_ip, auth_success=False,
+            # in the partial variant the final attempt succeeds
+            success = partial and (i == burst - 1)
+            row = make_row(e, ts, source_ip=attacker_ip, auth_success=success,
                             auth_method=np.random.choice(AUTH_METHODS), duration=5)
             rows.append(row)
             labels.append("brute_force")
@@ -208,13 +301,20 @@ def gen_brute_force(entities, n_target):
 
 
 def gen_impossible_travel(entities, n_target):
+    """Full variant: distant geo minutes apart (thousands of km/h).
+    Partial variant: 6-14 hours apart — fast, but within reach of a real long-haul flight.
+    Overlaps directly with the legitimate-travel noise in normal sessions."""
     rows, labels = [], []
     candidates = [e for e in entities if not e.cold_start]
     for _ in range(n_target):
         e = np.random.choice(candidates)
         ts1 = random_timestamp(e, (0, 90))
         far_geo = random_geo()
-        ts2 = ts1 + timedelta(minutes=np.random.randint(5, 45))  # implausible for real distance
+        partial = np.random.rand() < PARTIAL_ATTACK_FRAC
+        if partial:
+            ts2 = ts1 + timedelta(hours=float(np.random.uniform(6, 14)))
+        else:
+            ts2 = ts1 + timedelta(minutes=np.random.randint(5, 45))
         rows.append(make_row(e, ts1))
         labels.append("normal")
         rows.append(make_row(e, ts2, geo=far_geo))
@@ -223,16 +323,23 @@ def gen_impossible_travel(entities, n_target):
 
 
 def gen_credential_stuffing(entities, n_target):
+    """Full variant: 10-50 accounts from 1-3 IPs in a tight window (high fanout).
+    Partial variant: 'low-and-slow' stuffing — only 3-6 accounts, spread over hours, so the
+    1-hour IP-fanout feature barely registers and the failure rate looks unremarkable."""
     rows, labels = [], []
     n_incidents = max(1, n_target // 15)
     for _ in range(n_incidents):
+        partial = np.random.rand() < PARTIAL_ATTACK_FRAC
         n_ips = np.random.randint(1, 3)
         ips = [fake.ipv4_public() for _ in range(n_ips)]
-        targets = np.random.choice(entities, np.random.randint(10, 50), replace=False)
+        n_targets = np.random.randint(3, 7) if partial else np.random.randint(10, 50)
+        targets = np.random.choice(entities, n_targets, replace=False)
         start = random_timestamp(np.random.choice(entities), (0, 90))
+        # partial variant spreads attempts across hours instead of seconds
+        spacing = np.random.uniform(1800, 7200) if partial else np.random.uniform(1, 20)
         for i, e in enumerate(targets):
-            ts = start + timedelta(seconds=int(np.random.uniform(1, 20) * i))
-            success = np.random.rand() < 0.15
+            ts = start + timedelta(seconds=int(spacing * i))
+            success = np.random.rand() < (0.35 if partial else 0.15)
             row = make_row(e, ts, source_ip=np.random.choice(ips), auth_success=success, duration=5)
             rows.append(row)
             labels.append("credential_stuffing")
@@ -240,23 +347,45 @@ def gen_credential_stuffing(entities, n_target):
 
 
 def gen_lateral_movement(entities, n_target):
+    """Preceded by a dwell period of normal-looking activity from the compromised account.
+
+    Full variant: 5-7 never-before-touched resources in one burst.
+    Partial variant: 2-3 resources, spread across separate sessions — resembles an employee
+    legitimately picking up new responsibilities (i.e. overlaps with insider_drift)."""
     rows, labels = [], []
     candidates = [e for e in entities if not e.cold_start]
     for _ in range(n_target):
         e = np.random.choice(candidates)
         ts = random_timestamp(e, (0, 90))
+        partial = np.random.rand() < PARTIAL_ATTACK_FRAC
+
+        # attacker dwell: compromised session looks normal first
+        d_rows, d_labels = gen_dwell_prefix(e, ts)
+        rows += d_rows; labels += d_labels
+
         unseen_resources = [r for r in RESOURCE_POOL if r not in e.typical_resources]
-        n_touched = min(len(unseen_resources), np.random.randint(5, 8))
-        touched = list(np.random.choice(unseen_resources, n_touched, replace=False))
-        row = make_row(e, ts, resource=", ".join(touched), command_sequence=[
-            f"access:{r}" for r in touched
-        ], duration=np.random.uniform(300, 900))
-        rows.append(row)
-        labels.append("lateral_movement")
+        if partial:
+            n_touched = min(len(unseen_resources), np.random.randint(2, 4))
+            touched = list(np.random.choice(unseen_resources, n_touched, replace=False))
+            # spread across separate sessions rather than one burst
+            for k, r in enumerate(touched):
+                rows.append(make_row(e, ts + timedelta(hours=float(6 * k)), resource=r,
+                                     duration=np.random.uniform(120, 400)))
+                labels.append("lateral_movement")
+        else:
+            n_touched = min(len(unseen_resources), np.random.randint(5, 8))
+            touched = list(np.random.choice(unseen_resources, n_touched, replace=False))
+            rows.append(make_row(e, ts, resource=", ".join(touched), command_sequence=[
+                f"access:{r}" for r in touched
+            ], duration=np.random.uniform(300, 900)))
+            labels.append("lateral_movement")
     return rows, labels
 
 
 def gen_device_spoofing(entities, n_target):
+    """Full variant: both OS and MAC differ from history.
+    Partial variant: only the OS changes (MAC preserved) — indistinguishable at the feature
+    level from a legitimate OS upgrade, which normal sessions also produce."""
     rows, labels = [], []
     candidates = [e for e in entities if e.entity_type == "edge_device" and not e.cold_start]
     if not candidates:
@@ -264,24 +393,45 @@ def gen_device_spoofing(entities, n_target):
     for _ in range(n_target):
         e = np.random.choice(candidates)
         ts = random_timestamp(e, (0, 90))
-        row = make_row(e, ts, fingerprint=e.fingerprint(spoofed=True))
-        rows.append(row)
+        if np.random.rand() < PARTIAL_ATTACK_FRAC:
+            fp = json.dumps({
+                "os": np.random.choice([o for o in OS_LIST if o != e.os]),
+                "mac": e.mac,            # MAC unchanged -> weaker signal
+                "protocol": e.protocol,
+            })
+        else:
+            fp = e.fingerprint(spoofed=True)
+        rows.append(make_row(e, ts, fingerprint=fp))
         labels.append("device_spoofing")
     return rows, labels
 
 
 def gen_exfiltration(entities, n_target):
+    """Low-and-slow data theft, preceded by a normal-looking dwell period.
+
+    Full variant: strictly off-hours (00:00-05:00).
+    Partial variant: mixes in business-hours accesses, so 'off-hours' alone no longer
+    identifies it — the model must rely on the gradual volume build-up instead."""
     rows, labels = [], []
     n_incidents = max(1, n_target // 8)
     candidates = [e for e in entities if not e.cold_start]
     for _ in range(n_incidents):
         e = np.random.choice(candidates)
         start_day = np.random.uniform(0, 75)
+        partial = np.random.rand() < PARTIAL_ATTACK_FRAC
         n_events = np.random.randint(6, 10)
+
+        d_rows, d_labels = gen_dwell_prefix(
+            e, SIM_START + timedelta(days=start_day), n_events=np.random.randint(2, 5))
+        rows += d_rows; labels += d_labels
+
         for i in range(n_events):
-            ts = (SIM_START + timedelta(days=start_day + i * np.random.uniform(1, 3))).replace(
-                hour=np.random.randint(0, 5)  # off-hours
-            )
+            ts = SIM_START + timedelta(days=start_day + i * np.random.uniform(1, 3))
+            if partial and np.random.rand() < 0.5:
+                hour = int(np.clip(np.random.normal(e.login_hour_mean, 2), 0, 23))
+            else:
+                hour = np.random.randint(0, 5)
+            ts = ts.replace(hour=hour)
             row = make_row(e, ts, resource=np.random.choice(e.typical_resources + ["backup_vault", "file_share"]),
                             duration=np.random.uniform(60, 300))
             rows.append(row)

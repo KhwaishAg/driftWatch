@@ -1,0 +1,13 @@
+# Base theme only. Runtime light/dark switching is handled by dashboard/theme.py, which
+# emits CSS custom properties on every rerun — config.toml is resolved once at server
+# start and cannot express a toggle.
+[theme]
+base = "dark"
+primaryColor = "#00b3a4"
+backgroundColor = "#0b0f19"
+secondaryBackgroundColor = "#131a29"
+textColor = "#e8eef5"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
