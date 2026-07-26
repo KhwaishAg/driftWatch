@@ -1,0 +1,22 @@
+{
+  "measured_on": "local machine (torch/xgboost/shap), single-row calls, not batched",
+  "n_events_latency": 300,
+  "stages_ms": {
+    "profiler": {"mean": 0.114, "median": 0.113, "p95": 0.126, "max": 0.186},
+    "isolation_forest": {"mean": 17.264, "median": 17.082, "p95": 17.756, "max": 37.619},
+    "channel_scorer": {"mean": 1.547, "median": 1.477, "p95": 1.944, "max": 2.190},
+    "gru_sequence": {"mean": 3.410, "median": 3.347, "p95": 3.661, "max": 8.685},
+    "classifier": {"mean": 4.150, "median": 4.110, "p95": 4.494, "max": 4.871},
+    "shap_explanation": {"mean": 5.716, "median": 5.647, "p95": 6.303, "max": 7.390},
+    "total_detection": {"mean": 26.485, "median": 26.180, "p95": 27.735, "max": 52.043},
+    "total_with_explanation": {"mean": 32.201, "median": 31.875, "p95": 33.939, "max": 57.549}
+  },
+  "streaming_simulation": {
+    "n_events": 100,
+    "simulated_arrival_gap_ms": 50,
+    "mean_scoring_ms": 28.881,
+    "median_scoring_ms": 28.702,
+    "p95_scoring_ms": 30.902,
+    "max_scoring_ms": 31.892
+  }
+}

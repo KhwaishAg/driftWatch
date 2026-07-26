@@ -10,7 +10,8 @@ import plotly.express as px
 import streamlit as st
 
 from dashboard.utils import (
-    accent_scale, hint, metric_cards, page_header, plotly_theme, setup_page, sidebar_footer,
+    accent_scale, get_theme, hint, metric_cards, page_header, plotly_theme, setup_page,
+    sidebar_footer,
 )
 
 setup_page("Analytics", icon="📈")
@@ -82,6 +83,79 @@ with right:
         st.plotly_chart(plotly_theme(fig2), use_container_width=True)
     else:
         st.caption("Run `python models/classifier.py` to generate this.")
+
+st.markdown("---")
+st.markdown("##### Concept drift: does the baseline actually adapt?")
+st.caption(
+    "A real drifted entity's deviation score, walked forward in time with the EWMA baseline "
+    "updating after every event (eval/drift_decay_demo.py). It climbs as the entity's "
+    "behavior shifts, then decays back down as the profile absorbs the new normal — instead "
+    "of staying elevated forever."
+)
+drift_path = os.path.join(ROOT, "eval", "drift_decay_demo_output.csv")
+if os.path.exists(drift_path):
+    dd = pd.read_csv(drift_path)
+    t = get_theme()
+    fig3 = px.line(dd, x="day", y="combined_score", markers=True)
+    fig3.update_traces(line_color=t["accent"], marker=dict(color=t["accent"]))
+    fig3.update_layout(height=280, xaxis_title="Day since entity's first event",
+                       yaxis_title="Deviation score (0-1)", showlegend=False)
+    st.plotly_chart(plotly_theme(fig3), use_container_width=True)
+    peak_row = dd.loc[dd["combined_score"].idxmax()]
+    tail_mean = dd.tail(5)["combined_score"].mean()
+    st.caption(
+        f"Peak {peak_row['combined_score']:.3f} at day {int(peak_row['day'])}, decaying to a "
+        f"{tail_mean:.3f} average over the last 5 events — a "
+        f"{tail_mean / peak_row['combined_score']:.0%} decay ratio. This signal is currently "
+        f"informational only (0 weight in the fused risk score, see below) — kept transparent "
+        f"rather than presented as something it isn't."
+    )
+else:
+    st.caption("Run `python eval/drift_decay_demo.py` to generate this.")
+
+st.markdown("---")
+st.markdown("##### Latency & real-time streaming feasibility")
+lat_path = os.path.join(ROOT, "eval", "latency_benchmark_results.json")
+if os.path.exists(lat_path):
+    with open(lat_path) as f:
+        lat = json.load(f)
+    stages = lat["stages_ms"]
+    stage_order = ["profiler", "isolation_forest", "channel_scorer", "gru_sequence",
+                   "classifier", "shap_explanation"]
+    stage_labels = {
+        "profiler": "Baseline profiler", "isolation_forest": "Isolation Forest",
+        "channel_scorer": "Channel scorer", "gru_sequence": "GRU sequence",
+        "classifier": "Classifier", "shap_explanation": "SHAP explanation",
+    }
+    lat_df = pd.DataFrame({
+        "stage": [stage_labels[s] for s in stage_order],
+        "mean_ms": [stages[s]["mean"] for s in stage_order],
+    })
+    left2, right2 = st.columns([3, 2])
+    with left2:
+        fig4 = px.bar(lat_df, x="mean_ms", y="stage", orientation="h",
+                      color="mean_ms", color_continuous_scale=accent_scale())
+        fig4.update_layout(height=280, xaxis_title="Mean latency (ms), single event",
+                           yaxis_title="", coloraxis_showscale=False)
+        st.plotly_chart(plotly_theme(fig4), use_container_width=True)
+    with right2:
+        metric_cards([
+            ("Detection Latency", f"{stages['total_detection']['mean']:.1f}ms",
+             "every event, no explanation"),
+            ("+ Explanation", f"{stages['total_with_explanation']['mean']:.1f}ms",
+             "alerted events only, ~top 1%"),
+        ])
+    stream = lat["streaming_simulation"]
+    st.caption(
+        f"Streaming simulation: {stream['n_events']} events arriving "
+        f"{stream['simulated_arrival_gap_ms']:.0f}ms apart, scored on arrival "
+        f"(eval/streaming_latency_benchmark.py). Mean scoring time "
+        f"({stream['mean_scoring_ms']:.1f}ms) stays well under the arrival gap, so a real "
+        f"streaming consumer at this rate never falls behind on CPU alone. Isolation Forest, "
+        f"not the GRU, is the actual bottleneck per event."
+    )
+else:
+    st.caption("Run `python eval/streaming_latency_benchmark.py` locally to generate this.")
 
 st.markdown("---")
 st.markdown("##### Known limitations")
