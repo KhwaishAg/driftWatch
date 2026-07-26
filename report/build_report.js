@@ -38,7 +38,7 @@ function p(text, opts = {}) {
 function caption(text) {
   return new Paragraph({
     alignment: AlignmentType.CENTER,
-    spacing: { before: 60, after: 200, line: LINE },
+    spacing: { before: 50, after: 150, line: LINE },
     children: [new TextRun({ text, size: capSize, color: GRAY, italics: true })],
   });
 }
@@ -99,7 +99,7 @@ function table(widths, headers, data) {
 function pic(dir, file, type, w, h) {
   return new Paragraph({
     alignment: AlignmentType.CENTER,
-    spacing: { before: 160, after: 0 },
+    spacing: { before: 120, after: 0 },
     children: [new ImageRun({
       type, data: fs.readFileSync(dir + "/" + file),
       transformation: { width: w, height: h },
@@ -248,7 +248,7 @@ const doc = new Document({
         bullet("Isolation Forest + channel scorer. ", "Global rarity and single sharply out-of-profile attributes."),
         bullet("Risk fusion. ", "channel 0.5, sequence 0.2 mean + 0.1 peak, isolation 0.2 - weights from a grid search optimising macro recall and cross-type coverage, not a single aggregate metric."),
         bullet("Attack-type classifier. ", "XGBoost, 7 classes, class-balanced, with a RandomForest fallback."),
-        figure("architecture.png", 490, 275),
+        figure("architecture.png", 445, 250),
         caption("Figure 1 - End-to-end architecture, from synthetic log generation through fused detection to the analyst dashboard."),
 
         h2("2.5 Explainability (SHAP)"),
@@ -275,10 +275,9 @@ const doc = new Document({
             ["Detection latency / event", "unmeasured", "26.5 ms", "32.2 ms w/ SHAP"],
           ]),
         p("363 alerts from 36,365 validation + test events; 168 scored via cold-start priors. "
-          + "PR-AUC is used rather than ROC-AUC, which flatters under this class imbalance.",
+          + "PR-AUC is used rather than ROC-AUC, which flatters under this class imbalance. "
+          + "Per-attack-type recall is shown in Figure 6.",
           { spacing: { before: 160, after: 100, line: LINE } }),
-        figure("per_type_recall.png", 450, 176),
-        caption("Figure 2 - Recall per attack type at the same budget."),
 
         h2("3.2 Challenges & Risks"),
         bullet("Exfiltration is per-event undetectable by construction. ", "Its signature only emerges in aggregate across days; this needs entity-level aggregation, not a better per-event model."),
@@ -290,8 +289,6 @@ const doc = new Document({
         bullet("Built and deployed, not theoretical. ", "The full pipeline runs end to end on Streamlit Cloud against managed Postgres."),
         bullet("CPU-only, measured. ", "26.5 ms per event across six stages; 32.2 ms including SHAP. Isolation Forest, not the GRU, is the bottleneck at 17.3 ms - the deep model is not what limits throughput."),
         bullet("Streaming is feasible now. ", "100 events arriving 50 ms apart were each scored in a mean 28.9 ms without falling behind."),
-        figure("latency.png", 450, 168),
-        caption("Figure 3 - Measured per-stage latency for a single event on CPU."),
 
         h2("3.4 Mitigation Strategies"),
         bullet("", "Replace timed-batch ingestion with a streaming consumer feeding the same scoring code."),
@@ -300,13 +297,10 @@ const doc = new Document({
         bullet("", "Re-tune fusion weights against real incident data as it becomes available."),
 
         h1("4. Research & References"),
-        apa("Chandola, V., Banerjee, A., & Kumar, V. (2009). Anomaly detection: A survey. ACM Computing Surveys, 41(3), 1-58. https://doi.org/10.1145/1541880.1541882"),
-        apa("Chen, T., & Guestrin, C. (2016). XGBoost: A scalable tree boosting system. Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 785-794. https://doi.org/10.1145/2939672.2939785"),
         apa("Davis, J., & Goadrich, M. (2006). The relationship between precision-recall and ROC curves. Proceedings of the 23rd International Conference on Machine Learning, 233-240. https://doi.org/10.1145/1143844.1143874"),
         apa("Liu, F. T., Ting, K. M., & Zhou, Z.-H. (2008). Isolation forest. 2008 Eighth IEEE International Conference on Data Mining, 413-422. https://doi.org/10.1109/ICDM.2008.17"),
         apa("Lundberg, S. M., & Lee, S.-I. (2017). A unified approach to interpreting model predictions. Advances in Neural Information Processing Systems, 30, 4765-4774."),
         apa("Malhotra, P., Ramakrishnan, A., Anand, G., Vig, L., Agarwal, P., & Shroff, G. (2016). LSTM-based encoder-decoder for multi-sensor anomaly detection. arXiv. https://arxiv.org/abs/1607.00148"),
-        apa("MITRE Corporation. (2024). MITRE ATT&CK enterprise matrix. https://attack.mitre.org/"),
         p("All data is synthetic. No real access logs, production systems or personal data were used.",
           { italics: true, spacing: { before: 100, after: 100, line: LINE } }),
 
@@ -314,10 +308,18 @@ const doc = new Document({
         link("Live application:  ", "https://drift-soc.streamlit.app"),
         link("Source code:  ", "https://github.com/KhwaishAg/driftWatch"),
         bullet("", "Every figure and metric here regenerates from eval/run_pipeline.py, eval/drift_decay_demo.py and eval/streaming_latency_benchmark.py."),
-        shot("dashboard.jpg", 500, 241),
-        caption("Figure 4 - Dashboard: fleet-wide risk, attack-type distribution and headline counts."),
-        shot("alerts.jpg", 500, 241),
-        caption("Figure 5 - Alerts: the ranked queue, each entry carrying its attack type, severity and reason."),
+        shot("dashboard.jpg", 435, 210),
+        caption("Figure 2 - Dashboard: fleet-wide risk, attack-type distribution and headline counts."),
+        shot("alerts.jpg", 435, 210),
+        caption("Figure 3 - Alerts: the ranked queue, each entry carrying its attack type, severity and reason."),
+
+        h1("6. Code Snippets & Results"),
+        figure("code_fusion.png", 428, 176),
+        caption("Figure 4 - Risk fusion: three detector signals, each a percentile of its entity type's normal distribution, blended into one 0-100 score."),
+        figure("code_shap.png", 428, 167),
+        caption("Figure 5 - Explainability: SHAP attributions on the classifier and per-feature reconstruction error are normalised, combined and rendered as a reason sentence."),
+        figure("results_output.png", 428, 193),
+        caption("Figure 6 - Pipeline output: headline metrics, per-attack-type recall, and a sample explained alert."),
       ],
     },
   ],
