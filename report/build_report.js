@@ -5,7 +5,6 @@ const {
   ImageRun, ExternalHyperlink,
 } = require("docx");
 
-const ASSETS = "/sessions/fervent-adoring-ritchie/mnt/HoneyWell/driftwatch/deck/assets";
 const FIGS = "/sessions/fervent-adoring-ritchie/mnt/HoneyWell/driftwatch/report/figures";
 const GRAY = "555555";
 const DARK = "1a1a1a";
@@ -107,7 +106,7 @@ function pic(dir, file, type, w, h) {
   });
 }
 const figure = (f, w, h) => pic(FIGS, f, "png", w, h);
-const shot = (f, w, h) => pic(ASSETS, f, "jpg", w, h);
+const shot = (f, w, h) => pic(FIGS, f, "jpg", w, h);
 
 function apa(text) {
   return new Paragraph({
