@@ -38,7 +38,7 @@ function p(text, opts = {}) {
 function caption(text) {
   return new Paragraph({
     alignment: AlignmentType.CENTER,
-    spacing: { before: 50, after: 150, line: LINE },
+    spacing: { before: 40, after: 120, line: LINE },
     children: [new TextRun({ text, size: capSize, color: GRAY, italics: true })],
   });
 }
@@ -99,7 +99,7 @@ function table(widths, headers, data) {
 function pic(dir, file, type, w, h) {
   return new Paragraph({
     alignment: AlignmentType.CENTER,
-    spacing: { before: 120, after: 0 },
+    spacing: { before: 100, after: 0 },
     children: [new ImageRun({
       type, data: fs.readFileSync(dir + "/" + file),
       transformation: { width: w, height: h },
@@ -248,7 +248,7 @@ const doc = new Document({
         bullet("Isolation Forest + channel scorer. ", "Global rarity and single sharply out-of-profile attributes."),
         bullet("Risk fusion. ", "channel 0.5, sequence 0.2 mean + 0.1 peak, isolation 0.2 - weights from a grid search optimising macro recall and cross-type coverage, not a single aggregate metric."),
         bullet("Attack-type classifier. ", "XGBoost, 7 classes, class-balanced, with a RandomForest fallback."),
-        figure("architecture.png", 445, 250),
+        figure("architecture.png", 415, 233),
         caption("Figure 1 - End-to-end architecture, from synthetic log generation through fused detection to the analyst dashboard."),
 
         h2("2.5 Explainability (SHAP)"),
@@ -276,7 +276,7 @@ const doc = new Document({
           ]),
         p("363 alerts from 36,365 validation + test events; 168 scored via cold-start priors. "
           + "PR-AUC is used rather than ROC-AUC, which flatters under this class imbalance. "
-          + "Per-attack-type recall is shown in Figure 6.",
+          + "Per-attack-type recall is shown in Figure 4.",
           { spacing: { before: 160, after: 100, line: LINE } }),
 
         h2("3.2 Challenges & Risks"),
@@ -297,29 +297,30 @@ const doc = new Document({
         bullet("", "Re-tune fusion weights against real incident data as it becomes available."),
 
         h1("4. Research & References"),
-        apa("Davis, J., & Goadrich, M. (2006). The relationship between precision-recall and ROC curves. Proceedings of the 23rd International Conference on Machine Learning, 233-240. https://doi.org/10.1145/1143844.1143874"),
-        apa("Liu, F. T., Ting, K. M., & Zhou, Z.-H. (2008). Isolation forest. 2008 Eighth IEEE International Conference on Data Mining, 413-422. https://doi.org/10.1109/ICDM.2008.17"),
-        apa("Lundberg, S. M., & Lee, S.-I. (2017). A unified approach to interpreting model predictions. Advances in Neural Information Processing Systems, 30, 4765-4774."),
-        apa("Malhotra, P., Ramakrishnan, A., Anand, G., Vig, L., Agarwal, P., & Shroff, G. (2016). LSTM-based encoder-decoder for multi-sensor anomaly detection. arXiv. https://arxiv.org/abs/1607.00148"),
+        apa("[1] P. Malhotra, A. Ramakrishnan, G. Anand, L. Vig, P. Agarwal, and G. Shroff, \u201cLSTM-based encoder-decoder for multi-sensor anomaly detection,\u201d arXiv:1607.00148, 2016. [Online]. Available: https://arxiv.org/abs/1607.00148"),
+        apa("[2] S. M. Lundberg and S.-I. Lee, \u201cA unified approach to interpreting model predictions,\u201d in Proc. 31st Int. Conf. Neural Inf. Process. Syst. (NeurIPS), Long Beach, CA, USA, Dec. 2017, pp. 4765-4774."),
+        apa("[3] F. T. Liu, K. M. Ting, and Z.-H. Zhou, \u201cIsolation forest,\u201d in Proc. 8th IEEE Int. Conf. Data Mining (ICDM), Pisa, Italy, Dec. 2008, pp. 413-422, doi: 10.1109/ICDM.2008.17."),
+        apa("[4] J. Davis and M. Goadrich, \u201cThe relationship between precision-recall and ROC curves,\u201d in Proc. 23rd Int. Conf. Machine Learning (ICML), Pittsburgh, PA, USA, Jun. 2006, pp. 233-240, doi: 10.1145/1143844.1143874."),
         p("All data is synthetic. No real access logs, production systems or personal data were used.",
           { italics: true, spacing: { before: 100, after: 100, line: LINE } }),
 
-        h1("5. Prototype for Proposed Model"),
+        h1("5. Code Snippets & Results"),
+        figure("code_fusion.png", 400, 164),
+        caption("Figure 2 - Risk fusion: three detector signals, each a percentile of its entity type's normal distribution, blended into one 0-100 score."),
+        figure("code_shap.png", 400, 156),
+        caption("Figure 3 - Explainability: SHAP attributions on the classifier and per-feature reconstruction error are normalised, combined and rendered as a reason sentence."),
+        figure("results_output.png", 400, 180),
+        caption("Figure 4 - Pipeline output: headline metrics, per-attack-type recall, and a sample explained alert."),
+
+        h1("6. Prototype for Proposed Model"),
         link("Live application:  ", "https://drift-soc.streamlit.app"),
         link("Source code:  ", "https://github.com/KhwaishAg/driftWatch"),
         bullet("", "Every figure and metric here regenerates from eval/run_pipeline.py, eval/drift_decay_demo.py and eval/streaming_latency_benchmark.py."),
-        shot("dashboard.jpg", 435, 210),
-        caption("Figure 2 - Dashboard: fleet-wide risk, attack-type distribution and headline counts."),
-        shot("alerts.jpg", 435, 210),
-        caption("Figure 3 - Alerts: the ranked queue, each entry carrying its attack type, severity and reason."),
+        shot("dashboard.jpg", 405, 196),
+        caption("Figure 5 - Dashboard: fleet-wide risk, attack-type distribution and headline counts."),
+        shot("alerts.jpg", 405, 196),
+        caption("Figure 6 - Alerts: the ranked queue, each entry carrying its attack type, severity and reason."),
 
-        h1("6. Code Snippets & Results"),
-        figure("code_fusion.png", 428, 176),
-        caption("Figure 4 - Risk fusion: three detector signals, each a percentile of its entity type's normal distribution, blended into one 0-100 score."),
-        figure("code_shap.png", 428, 167),
-        caption("Figure 5 - Explainability: SHAP attributions on the classifier and per-feature reconstruction error are normalised, combined and rendered as a reason sentence."),
-        figure("results_output.png", 428, 193),
-        caption("Figure 6 - Pipeline output: headline metrics, per-attack-type recall, and a sample explained alert."),
       ],
     },
   ],
