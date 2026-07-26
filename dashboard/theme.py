@@ -434,11 +434,22 @@ section[data-testid="stSidebar"] .stCaption {{ color: var(--dw-text-muted) !impo
     text-overflow: clip !important;
     white-space: nowrap !important;
 }}
-/* Same SVG-fill gap as the button icons above: the nav's :material/ icons are <svg fill="...">
-   elements, so the `color` overrides below never reached them — they stayed on Streamlit's
-   own pale default fill, which is why every nav icon (Dashboard, Alerts, Investigation, ...)
-   nearly disappeared against the light theme's white/near-white background. currentColor
-   makes the icon follow the same colour as its link text in every state for free. */
+/* Checked the live DOM directly (this Streamlit version renders :material/ icons as
+   <span data-testid="stIconMaterial" color="#e8eef5">home</span> — a ligature-font span,
+   not an SVG, so the fill:currentColor rule above was aimed at the wrong property and did
+   nothing). Streamlit bakes a fixed color onto that span itself at render time, resolved
+   from config.toml's theme (base="dark" -> a light colour meant for a dark background), and
+   a same-specificity sibling declaration on the element itself always beats an inherited
+   value from an ancestor — which is why colouring the parent <a> in the rule above never
+   reached it. That static light colour on a light background is what made every nav icon
+   nearly disappear. Targeting the icon span directly, with !important, is what's needed to
+   win against Streamlit's own inline-equivalent colour. The button icons never had this
+   problem because that rule already targets every descendant directly via `*` instead of
+   relying on inheritance. */
+[data-testid="stPageLink"] [data-testid="stIconMaterial"] {{ color: var(--dw-text-muted) !important; }}
+[data-testid="stPageLink"] a:hover [data-testid="stIconMaterial"] {{ color: var(--dw-text) !important; }}
+[data-testid="stPageLink"] a[aria-current="page"] [data-testid="stIconMaterial"],
+[data-testid="stPageLink"] a.active [data-testid="stIconMaterial"] {{ color: var(--dw-accent) !important; }}
 [data-testid="stPageLink"] svg {{ fill: currentColor !important; }}
 /* Browsers are allowed to keep :visited overrides (privacy sandboxing) even against
    author !important rules in some cases, so a page you'd already opened once in this
