@@ -25,3 +25,4 @@ data/*.npy
 # Small enough to commit, and the dashboard's Analytics page reads them directly.
 !eval/*.json
 !eval/*.csv
+~$*
