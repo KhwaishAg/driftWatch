@@ -61,8 +61,14 @@ def score_events(feat_df, profiler, iso, seq_det, clf, chan):
 
     seq_scores, seq_peaks, feat_errs = seq_det.score(feat_df)
 
-    dev = feat_df.apply(profiler.deviation_score, axis=1)
-    baseline_scores = np.array([d["combined"] for d in dev])
+    # score_and_adapt (not a plain per-row .apply(deviation_score)) is what actually makes
+    # concept-drift handling live: it walks each entity's events in timestamp order and
+    # calls profiler.update() between them, so a legitimately-shifted entity's deviation
+    # score decays over its own session history instead of staying elevated forever. The
+    # static .apply() version this replaced scored every row against the profile as it
+    # stood after the train split and never adapted it — the EWMA mechanism existed and
+    # was tested (eval/drift_decay_demo.py) but was never actually exercised here.
+    baseline_scores = profiler.score_and_adapt(feat_df)
 
     iso_scores = iso.score(feat_df)
 

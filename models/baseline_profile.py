@@ -188,6 +188,49 @@ class EntityProfiler:
         components["combined"] = combined
         return components
 
+    # -- drift-adaptive scoring -----------------------------------------------
+    def score_and_adapt(self, feat_df: pd.DataFrame) -> np.ndarray:
+        """Score every row against its entity's CURRENT profile, then adapt that profile
+        with the event before moving to the entity's next event in time.
+
+        This is what actually turns on concept-drift handling. Until this method existed,
+        every caller scored with feat_df.apply(self.deviation_score, axis=1) — which calls
+        deviation_score() per row but never update(), so the profile fit once on the train
+        split stayed frozen through the whole of val/test. update() was real, tested code
+        (see score_and_adapt's caller history / eval/drift_decay_demo.py) that nothing in
+        the pipeline actually invoked. This method processes each entity's rows in
+        timestamp order and calls update() between them, so a legitimately-shifted entity's
+        deviation score decays over its own session history instead of staying elevated
+        forever, matching what the report/deck describe.
+
+        Each score is computed BEFORE that row's update — an event is judged against what
+        the profile knew up to that point, never against a profile that has already
+        absorbed it, which would leak the "future" into its own score.
+
+        Carried-over, pre-existing limitation: update() has no attack-awareness and assumes
+        the event it's given is benign (see update()'s docstring) — that assumption existed
+        as soon as update() was written, and is simply now actually exercised rather than
+        dormant. A successful slow/low attack could in principle be partially absorbed as
+        "normal" here; this is a documented tradeoff of EWMA baselines generally, not
+        something this method introduces.
+        """
+        if "timestamp" not in feat_df.columns or "entity_id" not in feat_df.columns:
+            raise ValueError("score_and_adapt needs entity_id + timestamp to order events causally")
+
+        scores = np.empty(len(feat_df))
+        order = pd.DataFrame({
+            "pos": np.arange(len(feat_df)),
+            "entity_id": feat_df["entity_id"].values,
+            "ts": pd.to_datetime(feat_df["timestamp"]).values,
+        }).sort_values(["entity_id", "ts"], kind="stable")
+
+        for _, group in order.groupby("entity_id", sort=False):
+            for pos in group["pos"].values:
+                event = feat_df.iloc[pos]
+                scores[pos] = self.deviation_score(event)["combined"]
+                self.update(event["entity_id"], event)
+        return scores
+
     # -- persistence --------------------------------------------------------
     def save(self, path=None):
         path = path or os.path.join(SAVED_DIR, "entity_profiler.pkl")
