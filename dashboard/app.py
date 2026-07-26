@@ -20,12 +20,13 @@ setup_page("Home", icon="🛡️")
 
 render_html(
     '<div class="dw-hero">'
-    '<span class="dw-pill">Honeywell Hackathon</span>'
-    '<h1>Catch the intrusion signature-based security misses.</h1>'
-    '<p>Driftwatch learns what normal access looks like for every user, service account and '
-    'edge device — then flags the deviations. It detects credential misuse, brute force, '
-    'lateral movement, impossible travel and device spoofing in near real time, classifies '
-    'what kind of attack it resembles, and tells an analyst <em>why</em> it fired.</p>'
+    '<span class="dw-pill">No attack labels needed</span>'
+    '<h1>Most breaches don’t look like break-ins — they look like logins.</h1>'
+    '<p>Driftwatch learns the rhythm of every user, service account and device — login hours, '
+    'locations, resources touched, session length, device fingerprint — then catches the '
+    'moment that rhythm breaks. It classifies the deviation across seven attack patterns, from '
+    'credential stuffing to lateral movement, and tells an analyst exactly which signal fired '
+    'and <em>why</em>, in near real time.</p>'
     '</div>'
 )
 

@@ -72,8 +72,8 @@ def sidebar_footer(show_theme_toggle: bool = False):
     st.sidebar.markdown("---")
     if show_theme_toggle:
         theme_toggle()
-    st.sidebar.caption("Driftwatch — Honeywell Hackathon")
-    st.sidebar.caption("Behavioral anomaly detection over synthetic access logs")
+    st.sidebar.caption("Driftwatch — Behavioral Detection")
+    st.sidebar.caption("Anomaly detection over synthetic access logs")
 
 
 # ---------------------------------------------------------------------------
