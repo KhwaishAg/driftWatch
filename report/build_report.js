@@ -6,6 +6,7 @@ const {
 } = require("docx");
 
 const ASSETS = "/sessions/fervent-adoring-ritchie/mnt/HoneyWell/driftwatch/deck/assets";
+const FIGS = "/sessions/fervent-adoring-ritchie/mnt/HoneyWell/driftwatch/report/figures";
 const GRAY = "555555";
 const DARK = "1a1a1a";
 const RULE = "999999";
@@ -111,6 +112,24 @@ function image(file, w, h) {
     })],
   });
 }
+function figure(file, w, h) {
+  return new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: { before: 60, after: 0 },
+    children: [new ImageRun({
+      type: "png",
+      data: fs.readFileSync(FIGS + "/" + file),
+      transformation: { width: w, height: h },
+    })],
+  });
+}
+function apa(text) {
+  return new Paragraph({
+    spacing: { after: 70 },
+    indent: { left: 360, hanging: 360 },
+    children: [new TextRun({ text, size: bodySize })],
+  });
+}
 function link(label, url) {
   return new Paragraph({
     numbering: { reference: "bullets", level: 0 },
@@ -178,6 +197,7 @@ const doc = new Document({
         fieldLine("Student Name", "Khwaish Agarwala"),
         fieldLine("Student ID", "[ADD YOUR STUDENT ID]"),
         fieldLine("Live Prototype", "https://drift-soc.streamlit.app"),
+        fieldLine("Repository", "https://github.com/KhwaishAg/driftWatch"),
 
         h2("Submission Overview"),
         p(
@@ -321,6 +341,8 @@ const doc = new Document({
           + "to adapt correctly (Section 3.3), but is deliberately weighted at zero in the fused "
           + "score because re-weighting it in measurably hurt the coverage-first objective."
         ),
+        figure("architecture.png", 500, 281),
+        caption("Figure 1 - End-to-end system architecture, from synthetic log generation through fused detection to the analyst dashboard."),
         h2("2.6 Interface & UX"),
         p("A seven-page Streamlit application, deployed publicly and used to produce every figure in this report:"),
         leadBullet("Home / Dashboard - ", "fleet-wide risk overview, alert volume and headline detection counts."),
@@ -351,16 +373,8 @@ const doc = new Document({
           { spacing: { before: 70 } }),
         h2("3.2 Detection Coverage by Attack Type"),
         p("Recall at the same 1% budget, broken out per attack type - the numbers that matter for whether the queue is actually useful:"),
-        table([3400, 2000, 3866],
-          ["Attack type", "Recall @ budget", "Note"],
-          [
-            ["Credential stuffing", "64.2%", "Strongest signal - burst + geo + auth pattern"],
-            ["Brute force", "44.0%", "High-volume, clearly separable in sequence space"],
-            ["Impossible travel", "15.0%", "Limited by geo resolution in the synthetic data"],
-            ["Lateral movement", "9.7%", "Detectable but easily masked by dwell periods"],
-            ["Device spoofing", "1.1%", "Precision-capped: an OS upgrade looks identical"],
-            ["Exfiltration", "0.0%", "Per-event undetectable by design - see 3.3"],
-          ]),
+        figure("per_type_recall.png", 470, 184),
+        caption("Figure 2 - Per-attack-type recall at the top-1% alert budget. Credential stuffing and brute force dominate; exfiltration is structurally invisible per-event (Section 3.3)."),
         h2("3.3 Challenges & Risks - Measured, Not Hidden"),
         leadBullet("Exfiltration is undetectable per-event by construction. ",
           "Its signature only emerges in aggregate across days of volume, so a per-event scorer structurally cannot see it. This needs entity-level aggregation, not a better per-event model."),
@@ -370,6 +384,8 @@ const doc = new Document({
           "On a real drifted entity, the deviation score peaks at 0.553 and decays to a 0.199 average as the profile absorbs the new normal - a 36% decay ratio, exactly the intended behaviour. Re-weighting it into the fused score was tested: it improves PR-AUC slightly but costs macro recall (0.223 to 0.216) and raises the false-positive rate, so it was kept informational and surfaced transparently on the Analytics page."),
         leadBullet("Streaming ingestion is not yet built. ",
           "Current ingestion is timed-batch. The measured per-event latency below is the feasibility evidence that a streaming consumer is a wiring change, not a redesign."),
+        figure("drift_decay.png", 460, 165),
+        caption("Figure 3 - Concept-drift adaptation on a real drifted entity: the deviation score peaks, then decays as the EWMA baseline absorbs the new normal."),
         h2("3.4 Feasibility Analysis & Latency"),
         p(
           "The system is built and deployed, not theoretical - the full pipeline runs end to end "
@@ -385,6 +401,8 @@ const doc = new Document({
           + "mean 28.9 ms without ever falling behind arrival, showing that real-time ingestion "
           + "at that rate requires no GPU and no specialist infrastructure."
         ),
+        figure("latency.png", 460, 172),
+        caption("Figure 4 - Measured per-stage latency for a single event on CPU (eval/streaming_latency_benchmark.py)."),
         h2("3.5 Mitigation & Path to Production"),
         bullet("Replace timed-batch ingestion with a streaming consumer feeding the same, already-fast scoring code - the latency headroom is measured and sufficient."),
         bullet("Add an entity-level aggregation layer for slow attacks such as exfiltration that leave no per-event trace."),
@@ -393,41 +411,25 @@ const doc = new Document({
         bullet("Keep insider_drift excluded from headline detection metrics and used for false-positive tuning, as an intentionally ambiguous edge case per the brief."),
 
         h1("4. Research & References"),
-        bullet("Malhotra et al. (2016), LSTM-based Encoder-Decoder for Multi-sensor Anomaly Detection - basis for the sequence autoencoder architecture."),
-        bullet("Lundberg & Lee (2017), A Unified Approach to Interpreting Model Predictions - the SHAP method used for per-alert explanation."),
-        bullet("Liu, Ting & Zhou (2008), Isolation Forest - the global-rarity detector in the fusion."),
-        bullet("Davis & Goadrich (2006), The Relationship Between Precision-Recall and ROC Curves - why PR-AUC, not ROC-AUC, is the correct headline metric under extreme class imbalance."),
-        bullet("Chandola, Banerjee & Kumar (2009), Anomaly Detection: A Survey, ACM Computing Surveys - taxonomy and evaluation practice."),
-        bullet("MITRE ATT&CK framework - reference taxonomy for the seven modelled attack patterns."),
+        apa("Chandola, V., Banerjee, A., & Kumar, V. (2009). Anomaly detection: A survey. ACM Computing Surveys, 41(3), 1-58. https://doi.org/10.1145/1541880.1541882"),
+        apa("Chen, T., & Guestrin, C. (2016). XGBoost: A scalable tree boosting system. Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, 785-794. https://doi.org/10.1145/2939672.2939785"),
+        apa("Cho, K., van Merrienboer, B., Gulcehre, C., Bahdanau, D., Bougares, F., Schwenk, H., & Bengio, Y. (2014). Learning phrase representations using RNN encoder-decoder for statistical machine translation. Proceedings of the 2014 Conference on Empirical Methods in Natural Language Processing, 1724-1734. https://doi.org/10.3115/v1/D14-1179"),
+        apa("Davis, J., & Goadrich, M. (2006). The relationship between precision-recall and ROC curves. Proceedings of the 23rd International Conference on Machine Learning, 233-240. https://doi.org/10.1145/1143844.1143874"),
+        apa("Liu, F. T., Ting, K. M., & Zhou, Z.-H. (2008). Isolation forest. 2008 Eighth IEEE International Conference on Data Mining, 413-422. https://doi.org/10.1109/ICDM.2008.17"),
+        apa("Lundberg, S. M., & Lee, S.-I. (2017). A unified approach to interpreting model predictions. Advances in Neural Information Processing Systems, 30, 4765-4774."),
+        apa("Malhotra, P., Ramakrishnan, A., Anand, G., Vig, L., Agarwal, P., & Shroff, G. (2016). LSTM-based encoder-decoder for multi-sensor anomaly detection. arXiv. https://arxiv.org/abs/1607.00148"),
+        apa("MITRE Corporation. (2024). MITRE ATT&CK enterprise matrix. https://attack.mitre.org/"),
         p("All data used is synthetic. No real access logs, production systems or personal data were involved at any stage.",
-          { italics: true, spacing: { before: 60 } }),
+          { italics: true, spacing: { before: 50 } }),
 
         h1("5. Prototype for Proposed Model"),
         link("Live application:  ", "https://drift-soc.streamlit.app"),
-        bullet("Source code: full GitHub repository containing the generator, models, evaluation pipeline, dashboard and every script referenced in this report."),
-        bullet("Reproducibility: each figure above regenerates from eval/run_pipeline.py, eval/drift_decay_demo.py and eval/streaming_latency_benchmark.py."),
-        image("dashboard.jpg", 540, 261),
-        caption("Dashboard - fleet-wide risk overview and headline detection counts."),
-        image("alerts.jpg", 540, 261),
-        caption("Alerts - the ranked analyst queue at the top-1% budget, with attack type, severity and reason."),
-
-        h1("6. Conclusion"),
-        p("Delivered in full and verifiable end to end:"),
-        bullet("A hardened synthetic access-log generator covering the normal baseline plus all seven required attack and edge-case patterns at the specified injection rates."),
-        bullet("A semi-supervised detection stack - sequence autoencoder, per-feature deviation scorer and Isolation Forest - fused into a single budget-aware risk score, with explicit cold-start handling."),
-        bullet("An attack-type classifier with SHAP-backed, plain-language explanations attached to every alert."),
-        bullet("A reproducible evaluation harness reporting PR-AUC, per-type recall, false-positive rate at budget, measured latency and drift behaviour."),
-        bullet("A publicly deployed seven-page analyst dashboard backed by managed Postgres."),
-        p(
-          "Driftwatch is a working, publicly deployed behavioural anomaly detector, evaluated "
-          + "the way a security team would actually use it: at a fixed alert budget, broken out "
-          + "across attack types, with a plain-language explanation attached to every alert - "
-          + "rather than on a single flattering aggregate number. Every figure in this report, "
-          + "including the unflattering ones (the device-spoofing precision ceiling, the "
-          + "zero-weighted drift signal, the missing streaming layer), comes from code in the "
-          + "repository rather than from assertion, and each open gap has a concrete, costed "
-          + "next step rather than being glossed over."
-        , { spacing: { before: 60 } }),
+        link("Source code:  ", "https://github.com/KhwaishAg/driftWatch"),
+        bullet("Reproducibility: every figure and metric in this report regenerates from eval/run_pipeline.py, eval/drift_decay_demo.py and eval/streaming_latency_benchmark.py in that repository."),
+        image("dashboard.jpg", 555, 268),
+        caption("Figure 5 - Dashboard: fleet-wide risk overview, attack-type distribution and headline detection counts."),
+        image("alerts.jpg", 555, 268),
+        caption("Figure 6 - Alerts: the ranked analyst queue at the top-1% budget, each entry carrying its attack type, severity and plain-language reason."),
       ],
     },
   ],
