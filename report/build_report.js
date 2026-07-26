@@ -166,6 +166,11 @@ const doc = new Document({
       footers: { default: footer },
       children: [
         new Paragraph({
+          alignment: AlignmentType.CENTER, spacing: { after: 60 },
+          children: [new TextRun({ text: "HONEYWELL", bold: true, size: 26, color: GRAY,
+                                   characterSpacing: 60 })],
+        }),
+        new Paragraph({
           alignment: AlignmentType.CENTER, spacing: { after: 40 },
           children: [new TextRun({ text: "Driftwatch", bold: true, size: 48, color: DARK })],
         }),
@@ -178,13 +183,10 @@ const doc = new Document({
 
         fieldLine("Problem Statement ID", "Question 4 QA"),
         fieldLine("Problem Statement Title", "Q4 - Behavioural Anomaly Detection for Cybersecurity"),
-        fieldLine("Organisation", "Honeywell"),
         fieldLine("Theme", "Cybersecurity / AI for Threat Detection"),
         fieldLine("PS Category", "Software"),
         fieldLine("Student Name", "Khwaish Agarwala"),
         fieldLine("Student ID", "23BIT0298"),
-        fieldLine("Live Prototype", "https://drift-soc.streamlit.app"),
-        fieldLine("Repository", "https://github.com/KhwaishAg/driftWatch"),
 
         h2("Submission Overview"),
         p(
