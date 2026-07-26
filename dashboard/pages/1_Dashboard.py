@@ -13,14 +13,14 @@ from dashboard.utils import (
 )
 
 setup_page("Dashboard", icon="📊")
-page_header("SOC Overview", "Live threat posture across all monitored entities", icon="📊")
+page_header("SOC Overview", "Live threat posture across all monitored entities", icon="bar_chart")
 
 stats = load_summary_stats()
 alerts = load_alerts()
 
 if alerts.empty:
     empty_state(
-        "📊", "Nothing to show yet",
+        "inbox", "Nothing to show yet",
         "This page summarises the alert queue, so it needs scored data first. Open the "
         "<b>Live Demo</b> page to generate traffic and run detection, or run "
         "<code>python eval/run_pipeline.py</code> locally to score the full dataset."

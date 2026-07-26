@@ -14,14 +14,14 @@ setup_page("Alerts", icon="🚨")
 page_header(
     "Alert Queue",
     "The top-1% analyst alert budget, ranked by risk. Work it top-down.",
-    icon="🚨",
+    icon="warning",
 )
 
 alerts = load_alerts()
 
 if alerts.empty:
     empty_state(
-        "🚨", "No alerts in the queue",
+        "inbox", "No alerts in the queue",
         "Nothing has been scored yet. Open the <b>Live Demo</b> page to generate traffic "
         "and run detection, or run <code>python eval/run_pipeline.py</code> locally."
     )
@@ -73,7 +73,7 @@ else:
     )
 
     if filtered.empty:
-        empty_state("🔍", "No alerts match these filters",
+        empty_state("search", "No alerts match these filters",
                     "Try widening the risk bands or clearing the entity search in the sidebar.")
     elif view_mode == "Table":
         st.dataframe(

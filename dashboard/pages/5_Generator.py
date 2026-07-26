@@ -10,7 +10,7 @@ from dashboard.live_demo import (
     reveal_ground_truth, score_new_events,
 )
 from dashboard.utils import (
-    alert_card_html, hint, metric_cards, page_header, render_html, setup_page,
+    alert_card_html, hint, icon_span, metric_cards, page_header, render_html, setup_page,
     sidebar_footer,
 )
 
@@ -19,7 +19,7 @@ page_header(
     "Live Demo — Generate + Detect",
     "Generates new synthetic access events against real entities, then runs the "
     "already-trained detection pipeline against them live. No models are retrained here.",
-    icon="⚡",
+    icon="bolt",
 )
 
 if "live_batch" not in st.session_state:
@@ -94,16 +94,21 @@ if results is not None and not results.empty:
         alert_card_html(
             row["entity_id"], row["entity_type"], row["predicted_type"],
             row["risk_score"], row["risk_band"], row["reason"],
-            prefix_icon="🟢" if row["match"] else "🟡",
+            prefix_icon=(
+                icon_span("check_circle", "18px", filled=True, color="var(--dw-low)")
+                if row["match"] else
+                icon_span("cancel", "18px", filled=True, color="var(--dw-high)")
+            ),
             actual=row["label"],
         )
         for _, row in merged.sort_values("risk_score", ascending=False).iterrows()
     ))
 
-    st.caption(
-        "🟢 predicted type matches ground truth · 🟡 mismatch. Ground truth is revealed here "
-        "purely for this live demo's benefit — the detection pipeline never sees `label` "
-        "during scoring, only afterward for display."
+    hint(
+        "The check mark means the predicted attack type matches ground truth; the cross "
+        "means it doesn't. Ground truth is revealed here purely for this live demo's "
+        "benefit — the detection pipeline never sees <code>label</code> during scoring, "
+        "only afterward for display."
     )
 elif results is not None:
     st.warning("No events were scored — check that entity_profiles and trained models exist.")

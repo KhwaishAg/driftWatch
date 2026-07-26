@@ -18,7 +18,7 @@ setup_page("Investigation", icon="🔍")
 page_header(
     "Entity Investigation",
     "Compare an entity's learned normal baseline against its recent / flagged activity.",
-    icon="🔍",
+    icon="search",
 )
 
 profiles = load_entity_profiles()
@@ -64,7 +64,7 @@ if entity_id:
         p = prof_row.iloc[0]
         left, right = st.columns(2)
         with left:
-            st.markdown("##### 📗 Learned normal baseline")
+            st.markdown("##### Learned normal baseline")
             try:
                 geos = ", ".join(json.loads(p["typical_geos"])[:3])
             except Exception:
@@ -88,10 +88,14 @@ if entity_id:
                 f'<b>{int(p["n_sessions_seen"])}</b></div>'
             )
         with right:
-            st.markdown("##### 📕 Current / recent activity")
+            st.markdown("##### Current / recent activity")
             if not events.empty:
                 latest = events.iloc[0]
-                auth_ok = "✅ success" if latest["auth_success"] else "❌ FAILED"
+                auth_ok = (
+                    '<span style="color:var(--dw-low);font-weight:700;">Success</span>'
+                    if latest["auth_success"] else
+                    '<span style="color:var(--dw-critical);font-weight:700;">Failed</span>'
+                )
                 render_html(
                     f'<div class="dw-card">'
                     f'<div class="dw-card-meta">Last seen</div><b>{latest["timestamp"]}</b><br>'
@@ -145,7 +149,7 @@ if entity_id:
         st.caption("No event history to plot.")
 else:
     empty_state(
-        "🔍", "Pick an entity to investigate",
+        "search", "Pick an entity to investigate",
         "Choose from the dropdown above, or arrive here by clicking "
         "<b>View entity history</b> on any alert. You'll see the entity's learned normal "
         "baseline side by side with what it actually did — which is how you decide whether "

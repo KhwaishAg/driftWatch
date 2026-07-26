@@ -17,7 +17,7 @@ setup_page("Analytics", icon="📈")
 page_header(
     "Model Evaluation",
     "Metrics computed by eval/run_pipeline.py and models/classifier.py on held-out data.",
-    icon="📈",
+    icon="trending_up",
 )
 
 metrics_path = os.path.join(ROOT, "eval", "metrics.json")

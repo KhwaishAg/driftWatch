@@ -19,14 +19,14 @@ page_header(
     "Why This Alert Fired",
     "Full attribution for a single alert — the signals that raised it, the features that "
     "chose its attack type, and what would have to change for it to go away.",
-    icon="🧠",
+    icon="lightbulb",
 )
 
 alerts = load_alerts()
 
 if alerts.empty:
     empty_state(
-        "🧠", "No alerts to explain",
+        "lightbulb", "No alerts to explain",
         "Score some data first — open the <b>Live Demo</b> page, or run "
         "<code>python eval/run_pipeline.py</code> locally."
     )

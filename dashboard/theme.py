@@ -19,8 +19,10 @@ import streamlit as st
 # Design tokens
 # ---------------------------------------------------------------------------
 
-ACCENT = "#00b3a4"          # shared brand accent, tuned to pass contrast on both themes
-ACCENT_DARK_MODE = "#00e5c7"
+ACCENT = "#4f46e5"          # shared brand accent — indigo, not the teal/green almost every
+                            # other SOC/analytics dashboard defaults to. Tuned to pass
+                            # contrast on both themes, same as the token it replaces.
+ACCENT_DARK_MODE = "#818cf8"
 
 DARK = {
     "bg": "#0b0f19",
@@ -33,8 +35,8 @@ DARK = {
     "text_muted": "#94a3b5",
     "text_faint": "#6b7889",
     "accent": ACCENT_DARK_MODE,
-    "accent_soft": "rgba(0,229,199,0.13)",
-    "accent_border": "rgba(0,229,199,0.28)",
+    "accent_soft": "rgba(129,140,248,0.16)",
+    "accent_border": "rgba(129,140,248,0.32)",
     "critical": "#ff4757",
     "high": "#ffa502",
     "medium": "#ffd32a",
@@ -55,8 +57,8 @@ LIGHT = {
     "text_muted": "#5b6b80",
     "text_faint": "#8496aa",
     "accent": ACCENT,
-    "accent_soft": "rgba(0,179,164,0.10)",
-    "accent_border": "rgba(0,179,164,0.30)",
+    "accent_soft": "rgba(79,70,229,0.10)",
+    "accent_border": "rgba(79,70,229,0.32)",
     "critical": "#e0334a",
     "high": "#d97706",
     "medium": "#ca9a04",
@@ -97,6 +99,28 @@ def _build_css(t: dict, dark: bool) -> str:
     return f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,0');
+
+/* Icon system: Material Symbols (Google's outline icon font) instead of emoji — emoji
+   render as tiny cartoon pictures at inconsistent sizes/styles across OSes, which is what
+   made the original nav look unpolished. font-variation-settings controls fill/weight/optical
+   size on the variable font; 'FILL' 1 gives the small brand-mark/toggle icons a bit more
+   presence without touching the outline-style nav/header icons. */
+.material-symbols-outlined {{
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    display: inline-block;
+    vertical-align: middle;
+    font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}}
+.material-symbols-outlined.dw-icon-fill {{ font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24; }}
 
 :root {{
     --dw-bg: {t['bg']};
@@ -154,46 +178,94 @@ section[data-testid="stSidebar"] * {{ color: var(--dw-text); }}
 section[data-testid="stSidebar"] .stCaption {{ color: var(--dw-text-muted) !important; }}
 
 /* widgets */
+/* Descendant selectors (not just direct-child `> div`) — BaseWeb nests the value display
+   a couple of divs deep, so `> div` missed it and selectboxes kept Streamlit's own dark
+   default in light mode (dark text on a dark box = illegible, same failure shape as the
+   expander header above). */
 .stTextInput input, .stNumberInput input, .stTextArea textarea,
-[data-baseweb="select"] > div, [data-baseweb="input"] > div {{
+[data-baseweb="select"], [data-baseweb="select"] div,
+[data-baseweb="input"], [data-baseweb="input"] div {{
     background: var(--dw-surface-2) !important;
     color: var(--dw-text) !important;
     border-color: var(--dw-border) !important;
 }}
+[data-baseweb="select"] svg {{ fill: var(--dw-text-muted) !important; }}
+/* Multiselect's hidden autosize search-input sits in a `position: absolute` wrapper div
+   parked at the very start of the tag row (BaseWeb positions it there until the user types).
+   The broad `[data-baseweb="select"] div` rule above (needed to fix the selectbox background)
+   made that wrapper opaque too, so it painted an 18px `var(--dw-surface-2)` block directly
+   over the first tag's left edge — visually eating the first 2 characters of its label
+   ("brute_force" -> "ute_force"). Confirmed via elementFromPoint sampling across the tag's
+   text, which showed this div, not the tag, as the topmost paint at that spot. Scoped back
+   to transparent so only the value-display divs the earlier fix targeted stay opaque. */
+[data-baseweb="select"] div:has(> input) {{ background: transparent !important; }}
 [data-baseweb="popover"], [data-baseweb="menu"], [role="listbox"] {{
     background: var(--dw-surface) !important;
 }}
 [role="option"] {{ background: var(--dw-surface) !important; color: var(--dw-text) !important; }}
 [role="option"]:hover {{ background: var(--dw-surface-hover) !important; }}
-[data-baseweb="tag"] {{ background: var(--dw-accent) !important; color: {'#08110f' if dark else '#ffffff'} !important; }}
+[data-baseweb="tag"] {{ background: var(--dw-accent) !important; color: {'#0b0f19' if dark else '#ffffff'} !important; }}
 
 .stSlider [data-baseweb="slider"] div[role="slider"] {{ background: var(--dw-accent) !important; }}
 .stSlider [data-testid="stTickBar"] {{ background: transparent; }}
 
 /* !important throughout: config.toml sets base="dark", so Streamlit ships dark button
-   colours that otherwise win over these rules when the light theme is active. */
-.stButton > button {{
+   colours that otherwise win over these rules when the light theme is active.
+
+   Selector is `.stButton button` (descendant), not `.stButton > button` (direct child) —
+   any button with a `help=` tooltip (e.g. the theme toggle) gets wrapped by Streamlit in
+   several extra tooltip-hover elements, pushing the real <button> three levels below
+   .stButton. The direct-child combinator silently matched nothing for those buttons, so
+   they fell back to Streamlit's own hardcoded-dark button style with no override in the
+   fight at all — confirmed via getComputedStyle + matching stylesheet rules in devtools,
+   which showed a single unimportant Streamlit rule painting the background and nothing of
+   ours matching. Plain buttons with no `help=` happened to work either way, which is what
+   made this look theme- or state-dependent at first (it wasn't — it was the tooltip
+   wrapper). :focus/:focus-visible/:active are still covered explicitly so the resting,
+   just-clicked state (no hover) reads correctly too. */
+.stButton button,
+.stButton button:focus,
+.stButton button:focus-visible,
+.stButton button:active {{
     border-radius: 9px !important;
     font-weight: 600 !important;
     background: var(--dw-surface-2) !important;
     color: var(--dw-text) !important;
     border: 1px solid var(--dw-border-strong) !important;
+    outline: none !important;
+    box-shadow: none !important;
     transition: all .15s ease;
 }}
-.stButton > button * {{ color: var(--dw-text) !important; }}
-.stButton > button:hover {{
+.stButton button *,
+.stButton button:focus *,
+.stButton button:focus-visible *,
+.stButton button:active * {{ color: var(--dw-text) !important; }}
+.stButton button:hover {{
     border-color: var(--dw-accent) !important;
     background: var(--dw-surface-hover) !important;
 }}
-.stButton > button:hover, .stButton > button:hover * {{ color: var(--dw-accent) !important; }}
-.stButton > button[kind="primary"] {{
+.stButton button:hover, .stButton button:hover * {{ color: var(--dw-accent) !important; }}
+/* Material icons (e.g. the theme toggle's sun/moon) render as an inline <svg fill="...">,
+   not text — every rule above only ever sets `color`, which text/ligature icons would obey
+   but an SVG's fill does not inherit automatically. Left uncovered, the icon kept
+   Streamlit's own default fill, a pale grey tuned for the dark base theme, so it read as
+   nearly invisible on a light background. `currentColor` tracks whatever `color` the rules
+   above already resolved for the current state (rest/hover/primary) instead of needing a
+   separate fill rule per state. */
+.stButton button svg {{ fill: currentColor !important; }}
+.stButton button[kind="primary"],
+.stButton button[kind="primary"]:focus,
+.stButton button[kind="primary"]:focus-visible,
+.stButton button[kind="primary"]:active {{
     background: var(--dw-accent) !important;
     border-color: var(--dw-accent) !important;
 }}
-.stButton > button[kind="primary"], .stButton > button[kind="primary"] * {{
-    color: {'#08110f' if dark else '#ffffff'} !important;
+.stButton button[kind="primary"], .stButton button[kind="primary"] *,
+.stButton button[kind="primary"]:focus, .stButton button[kind="primary"]:focus *,
+.stButton button[kind="primary"]:active, .stButton button[kind="primary"]:active * {{
+    color: {'#0b0f19' if dark else '#ffffff'} !important;
 }}
-.stButton > button[kind="primary"]:hover {{ filter: brightness(1.08); }}
+.stButton button[kind="primary"]:hover {{ filter: brightness(1.08); }}
 
 /* tables / expanders / alerts */
 [data-testid="stDataFrame"], [data-testid="stTable"] {{
@@ -204,7 +276,18 @@ section[data-testid="stSidebar"] .stCaption {{ color: var(--dw-text-muted) !impo
     border: 1px solid var(--dw-border) !important;
     border-radius: var(--dw-radius) !important;
 }}
-[data-testid="stExpander"] summary {{ color: var(--dw-text) !important; }}
+/* The summary (clickable header) row keeps Streamlit's own dark default background —
+   config.toml sets base="dark", and that default isn't covered by the container rule
+   above, which only paints the details box, not the summary within it. Text color was
+   already overridden to the theme, so light mode ended up with dark text on a dark bar:
+   effectively illegible. Harmless-looking in dark mode purely by coincidence (light text
+   on a dark default happens to match), which is why it went unnoticed until now. */
+[data-testid="stExpander"] summary {{
+    color: var(--dw-text) !important;
+    background: var(--dw-surface) !important;
+}}
+[data-testid="stExpander"] summary:hover {{ background: var(--dw-surface-hover) !important; }}
+[data-testid="stExpander"] summary svg {{ fill: var(--dw-text-muted) !important; }}
 [data-testid="stMetric"] {{
     background: var(--dw-surface);
     border: 1px solid var(--dw-border);
@@ -238,7 +321,7 @@ section[data-testid="stSidebar"] .stCaption {{ color: var(--dw-text-muted) !impo
     background: linear-gradient(135deg, var(--dw-accent-soft), transparent 70%);
     border: 1px solid var(--dw-accent-border);
 }}
-.dw-header .dw-icon {{ font-size: 30px; line-height: 1; }}
+.dw-header .dw-icon {{ font-size: 30px; line-height: 1; color: var(--dw-accent); }}
 .dw-header .dw-title {{ font-size: 1.6rem; font-weight: 700; color: var(--dw-text); margin: 0; }}
 .dw-header .dw-subtitle {{ font-size: .93rem; color: var(--dw-text-muted); margin: 3px 0 0 0; }}
 
@@ -291,7 +374,7 @@ section[data-testid="stSidebar"] .stCaption {{ color: var(--dw-text-muted) !impo
 .dw-step-num {{
     display: inline-flex; align-items: center; justify-content: center;
     width: 26px; height: 26px; border-radius: 50%;
-    background: var(--dw-accent); color: {'#08110f' if dark else '#ffffff'};
+    background: var(--dw-accent); color: {'#0b0f19' if dark else '#ffffff'};
     font-weight: 700; font-size: .82rem; margin-bottom: 10px;
 }}
 .dw-step-title {{ font-weight: 650; color: var(--dw-text); margin-bottom: 5px; }}
@@ -325,7 +408,7 @@ section[data-testid="stSidebar"] .stCaption {{ color: var(--dw-text-muted) !impo
     text-align: center; padding: 48px 28px; background: var(--dw-surface);
     border: 1px dashed var(--dw-border-strong); border-radius: 16px;
 }}
-.dw-empty-icon {{ font-size: 40px; margin-bottom: 12px; }}
+.dw-empty-icon {{ font-size: 40px; margin-bottom: 12px; color: var(--dw-text-faint); }}
 .dw-empty-title {{ font-size: 1.12rem; font-weight: 650; color: var(--dw-text); margin-bottom: 7px; }}
 .dw-empty-body {{ font-size: .9rem; color: var(--dw-text-muted); max-width: 460px; margin: 0 auto; line-height: 1.55; }}
 
@@ -351,13 +434,27 @@ section[data-testid="stSidebar"] .stCaption {{ color: var(--dw-text-muted) !impo
     text-overflow: clip !important;
     white-space: nowrap !important;
 }}
+/* Same SVG-fill gap as the button icons above: the nav's :material/ icons are <svg fill="...">
+   elements, so the `color` overrides below never reached them — they stayed on Streamlit's
+   own pale default fill, which is why every nav icon (Dashboard, Alerts, Investigation, ...)
+   nearly disappeared against the light theme's white/near-white background. currentColor
+   makes the icon follow the same colour as its link text in every state for free. */
+[data-testid="stPageLink"] svg {{ fill: currentColor !important; }}
+/* Browsers are allowed to keep :visited overrides (privacy sandboxing) even against
+   author !important rules in some cases, so a page you'd already opened once in this
+   browser profile could otherwise keep showing the default purple "visited link" tint
+   instead of the theme colour — noticed on Investigation after navigating there earlier
+   in this same session. */
+[data-testid="stPageLink"] a:visited {{ color: var(--dw-text-muted) !important; }}
 [data-testid="stPageLink"] a:hover {{
     background: var(--dw-surface-hover) !important;
     color: var(--dw-text) !important;
     border-color: var(--dw-border);
 }}
 [data-testid="stPageLink"] a[aria-current="page"],
-[data-testid="stPageLink"] a.active {{
+[data-testid="stPageLink"] a.active,
+[data-testid="stPageLink"] a[aria-current="page"]:visited,
+[data-testid="stPageLink"] a.active:visited {{
     background: var(--dw-accent-soft) !important;
     color: var(--dw-accent) !important;
     border-color: var(--dw-accent-border);
@@ -369,7 +466,7 @@ section[data-testid="stSidebar"] .stCaption {{ color: var(--dw-text-muted) !impo
 
 /* brand lockup */
 .dw-brand {{ display: flex; align-items: center; gap: 10px; padding: 4px 0 14px 0; }}
-.dw-brand-mark {{ font-size: 24px; }}
+.dw-brand-mark {{ font-size: 24px; color: var(--dw-accent); }}
 .dw-brand-name {{ font-weight: 750; font-size: 1.12rem; color: var(--dw-text); letter-spacing: -0.01em; }}
 .dw-brand-tag {{ font-size: .72rem; color: var(--dw-text-faint); text-transform: uppercase; letter-spacing: .08em; }}
 </style>
@@ -398,8 +495,10 @@ def theme_toggle(location="sidebar"):
     before the (single) rerun instead.
     """
     container = st.sidebar if location == "sidebar" else st
-    label = "☀️ Light" if get_theme_name() == "dark" else "🌙 Dark"
-    container.button(label, key="dw_theme_toggle", use_container_width=True,
+    dark_now = get_theme_name() == "dark"
+    label = "Light" if dark_now else "Dark"
+    icon = ":material/light_mode:" if dark_now else ":material/dark_mode:"
+    container.button(label, key="dw_theme_toggle", use_container_width=True, icon=icon,
                      on_click=_flip_theme, help="Switch between light and dark mode")
 
 
@@ -436,4 +535,4 @@ def plotly_theme(fig):
 
 def accent_scale():
     """Sequential colour scale for charts, in the active theme's accent."""
-    return ["#0e5c52", "#00e5c7"] if is_dark() else ["#cfeeea", "#00b3a4"]
+    return ["#2e2a5c", "#818cf8"] if is_dark() else ["#e0ddfa", "#4f46e5"]

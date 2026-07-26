@@ -16,13 +16,13 @@ from dashboard.theme import (  # noqa: E402,F401  (re-exported for pages)
 )
 
 PAGES = [
-    ("app.py", "🏠", "Home", "Overview and how it works"),
-    ("pages/1_Dashboard.py", "📊", "Dashboard", "SOC threat posture"),
-    ("pages/2_Alerts.py", "🚨", "Alerts", "Ranked alert queue"),
-    ("pages/3_Investigation.py", "🔍", "Investigation", "Entity drill-down"),
-    ("pages/4_Analytics.py", "📈", "Analytics", "Model evaluation"),
-    ("pages/5_Generator.py", "⚡", "Live Demo", "Generate and detect"),
-    ("pages/6_Explain.py", "🧠", "Explain", "Per-alert attribution"),
+    ("app.py", "home", "Home", "Overview and how it works"),
+    ("pages/1_Dashboard.py", "bar_chart", "Dashboard", "SOC threat posture"),
+    ("pages/2_Alerts.py", "warning", "Alerts", "Ranked alert queue"),
+    ("pages/3_Investigation.py", "search", "Investigation", "Entity drill-down"),
+    ("pages/4_Analytics.py", "trending_up", "Analytics", "Model evaluation"),
+    ("pages/5_Generator.py", "bolt", "Live Demo", "Generate and detect"),
+    ("pages/6_Explain.py", "lightbulb", "Explain", "Per-alert attribution"),
 ]
 
 
@@ -51,14 +51,15 @@ def top_nav():
 
     with cols[0]:
         render_html(
-            '<div class="dw-brand"><span class="dw-brand-mark">🛡️</span>'
+            '<div class="dw-brand">'
+            '<span class="dw-brand-mark material-symbols-outlined dw-icon-fill">shield</span>'
             '<div><div class="dw-brand-name">Driftwatch</div>'
             '<div class="dw-brand-tag">Behavioral Detection</div></div></div>'
         )
 
     for col, (path, icon, label, _desc) in zip(cols[1:], PAGES):
         with col:
-            st.page_link(path, label=label, icon=icon, use_container_width=True)
+            st.page_link(path, label=label, icon=f":material/{icon}:", use_container_width=True)
 
     with cols[-1]:
         theme_toggle(location="inline")
@@ -96,10 +97,19 @@ def render_html(html: str):
         st.markdown(collapsed, unsafe_allow_html=True)
 
 
-def page_header(title: str, subtitle: str = "", icon: str = "🛡️"):
+def icon_span(name: str, size: str = "20px", filled: bool = False, color: str = None) -> str:
+    """A Material Symbols icon as an inline HTML span, for use inside custom render_html()
+    blocks (st.page_link/st.button take a plain :material/name: string instead — see
+    top_nav() and theme_toggle()). `name` is a Material Symbols icon name, e.g. "home"."""
+    cls = "material-symbols-outlined dw-icon-fill" if filled else "material-symbols-outlined"
+    style = f"font-size:{size};" + (f"color:{color};" if color else "")
+    return f'<span class="{cls}" style="{style}">{name}</span>'
+
+
+def page_header(title: str, subtitle: str = "", icon: str = "shield"):
     sub = f'<p class="dw-subtitle">{subtitle}</p>' if subtitle else ""
     render_html(
-        f'<div class="dw-header"><div class="dw-icon">{icon}</div>'
+        f'<div class="dw-header"><div class="dw-icon">{icon_span(icon, "28px")}</div>'
         f'<div><p class="dw-title">{title}</p>{sub}</div></div>'
     )
 
@@ -143,7 +153,7 @@ def alert_card_html(entity_id, entity_type, predicted_type, risk_score, band,
             f'<span class="dw-card-meta">· actual</span>'
             f'<span style="color:{color};font-weight:600;">{actual}</span>'
         )
-    icon_html = f"<span>{prefix_icon}</span>" if prefix_icon else ""
+    icon_html = prefix_icon or ""  # caller passes a ready-made icon_span() string, if any
     pred_label = '<span class="dw-card-meta">predicted</span>' if actual is not None else ""
     return (
         f'<div class="dw-card">'
@@ -166,7 +176,7 @@ def alert_card_html(entity_id, entity_type, predicted_type, risk_score, band,
 
 def empty_state(icon: str, title: str, body: str):
     render_html(
-        f'<div class="dw-empty"><div class="dw-empty-icon">{icon}</div>'
+        f'<div class="dw-empty"><div class="dw-empty-icon">{icon_span(icon, "40px")}</div>'
         f'<div class="dw-empty-title">{title}</div>'
         f'<div class="dw-empty-body">{body}</div></div>'
     )

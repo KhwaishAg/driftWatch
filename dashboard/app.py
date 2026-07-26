@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import streamlit as st
 
 from dashboard.utils import (
-    db_healthy, empty_state, hint, load_summary_stats, metric_cards, render_html,
+    db_healthy, empty_state, hint, icon_span, load_summary_stats, metric_cards, render_html,
     setup_page, sidebar_footer, steps,
 )
 
@@ -46,7 +46,7 @@ if ok:
     if stats["total_alerts"] == 0:
         st.write("")
         empty_state(
-            "🌱", "No alerts scored yet",
+            "inbox", "No alerts scored yet",
             "The database is connected but the detection pipeline hasn't been run. "
             "Head to <b>Live Demo</b> to generate traffic and watch it get detected, or run "
             "<code>python eval/run_pipeline.py</code> locally to score the full dataset."
@@ -100,7 +100,8 @@ st.markdown("### Where to start")
 c1, c2, c3 = st.columns(3)
 with c1:
     render_html(
-        '<div class="dw-card dw-card-cta"><div class="dw-card-title">⚡ Live Demo</div>'
+        f'<div class="dw-card dw-card-cta"><div class="dw-card-title">'
+        f'{icon_span("bolt", "19px")} Live Demo</div>'
         '<div class="dw-card-reason">Best first stop. Generate fresh traffic with injected '
         'attacks and watch detection run — about ten seconds.</div></div>'
     )
@@ -108,7 +109,8 @@ with c1:
         st.switch_page("pages/5_Generator.py")
 with c2:
     render_html(
-        '<div class="dw-card dw-card-cta"><div class="dw-card-title">🚨 Alert Queue</div>'
+        f'<div class="dw-card dw-card-cta"><div class="dw-card-title">'
+        f'{icon_span("warning", "19px")} Alert Queue</div>'
         '<div class="dw-card-reason">The analyst view: alerts ranked by risk, each with the '
         'features that triggered it and a drill-down into the entity\'s history.</div></div>'
     )
@@ -116,7 +118,8 @@ with c2:
         st.switch_page("pages/2_Alerts.py")
 with c3:
     render_html(
-        '<div class="dw-card dw-card-cta"><div class="dw-card-title">📈 Analytics</div>'
+        f'<div class="dw-card dw-card-cta"><div class="dw-card-title">'
+        f'{icon_span("trending_up", "19px")} Analytics</div>'
         '<div class="dw-card-reason">How well it actually performs — PR-AUC, false positive '
         'rate at a realistic alert budget, and honest limitations.</div></div>'
     )
